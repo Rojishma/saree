@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Saree Store</title>
+<style>
+body { font-family: Arial,sans-serif; margin:0; padding:0; background:#f8f8f8; }
+header { background:#a700b3; color:#fff; padding:1rem; text-align:center; position:relative; }
+header button { position:absolute; top:1rem; border:none; padding:0.5rem 1rem; border-radius:5px; cursor:pointer; }
+#loginBtn { right:1rem; background:#fff;color:#a700b3; }
+#customerRegisterBtn { right:220px; background:#fff;color:#a700b3; }
+#customerLoginBtn { right:150px; background:#fff;color:#a700b3; }
+#discountBanner { display:none; background:#ffeb3b; color:#b30059; text-align:center; padding:0.5rem 1rem; font-weight:bold; }
+.search-bar { margin:1rem auto; max-width:500px; display:flex; gap:0.5rem; }
+.search-bar input { flex:1; padding:0.5rem; border:1px solid #ccc; border-radius:5px; }
+.products { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:1rem; padding:1rem; }
+.product { background:#fff; border-radius:10px; padding:1rem; box-shadow:0 2px 6px rgba(0,0,0,0.1); display:flex; flex-direction:column; position:relative; }
+.product img { width:100%; height:250px; object-fit:cover; border-radius:8px; }
+.product h3 { margin:0.5rem 0 0.2rem; font-size:1.1rem; }
+.product p { margin:0.2rem 0; color:#444; }
+.product .discount-badge { position:absolute; top:0.5rem; left:0.5rem; background:red; color:white; padding:0.2rem 0.5rem; font-size:0.8rem; border-radius:5px; }
+.product button { margin-top:auto; padding:0.5rem; background:#b30059; color:#fff; border:none; border-radius:5px; cursor:pointer; }
+.cart, #myPurchases { position:fixed; top:0; right:-350px; width:300px; height:100%; background:#fff; box-shadow:-2px 0 6px rgba(0,0,0,0.2); padding:1rem; transition:right 0.3s; overflow-y:auto; z-index:1000; }
+.cart.open, #myPurchases.open { right:0; }
+.cart h2, #myPurchases h2 { margin-top:0; }
+.cart-item { display:flex; justify-content:space-between; align-items:center; margin:0.5rem 0; }
+.cart-item span { font-size:0.9rem; }
+.cart button { background:#b30059; margin-top:1rem; width:100%; }
+.cart-toggle, .purchases-toggle {
+  position: fixed;
+  right: 1rem;
+  width: auto;
+  z-index: 1001;
+  display: block;
+  border: 1px solid #ccc;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+  border-radius: 5px;
+  background:#fff;
+  color:#000;
+  text-align:center;
+}
+.cart-toggle { bottom: 4rem; }
+.purchases-toggle { bottom: 1rem; }
+.add-form { background:#fff; padding:1rem; margin:1rem; border-radius:10px; box-shadow:0 2px 6px rgba(0,0,0,0.1); max-width:500px; display:none; }
+.add-form input { display:block; width:100%; margin:0.5rem 0; padding:0.5rem; border:1px solid #ccc; border-radius:5px; }
+.add-form button { background:#a700b3; color:#fff; padding:0.5rem 1rem; border:none; border-radius:5px; cursor:pointer; }
+.seller-controls { margin-top:0.5rem; display:flex; gap:0.5rem; }
+.seller-controls button { flex:1; background:#555; font-size:0.8rem; }
+#myPurchases .product button { margin-top:0.5rem; background:#b30059; color:#fff; border:none; border-radius:5px; padding:0.3rem 0.6rem; cursor:pointer; }
+#customerLoginModal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); justify-content:center; align-items:center; z-index:2000; }
+#customerLoginModal .modal-content { background:#fff; padding:2rem; border-radius:10px; max-width:400px; width:90%; text-align:center; }
+#customerLoginModal input { width:90%; padding:0.5rem; margin:0.5rem 0; }
+#customerLoginModal button { padding:0.5rem 1rem; margin:0.3rem; }
+#customerLoginModal a { color:#a700b3; cursor:pointer; text-decoration:underline; }
+</style>
+</head>
+<body>
+
+<header>
+<h1>🌸 Saree Store</h1>
+<button id="loginBtn">Login as Seller</button>
+<button id="customerRegisterBtn">Register</button>
+<button id="customerLoginBtn">Login</button>
+</header>
+
+<div id="discountBanner"></div>
+
+<section class="add-form" id="sellerPanel">
+<h2>Seller: Add New Saree</h2>
+<form id="addProductForm">
+<input type="text" id="productName" placeholder="Saree name" required>
+<input type="number" id="productPrice" placeholder="Price (₹)" required>
+<input type="file" id="productImage" accept="image/*" required>
+<button type="submit">Add Saree</button>
+</form>
+
+<h2>Set Daily Discount</h2>
+<form id="discountForm">
+<input type="number" id="discountPercent" placeholder="Discount % (e.g., 25)" min="0" max="100" required>
+<input type="text" id="discountDay" placeholder="Day (e.g., Friday)" required>
+<button type="submit">Save Discount</button>
+</form>
+</section>
+
+<div class="search-bar">
+<input type="text" id="searchInput" placeholder="Search sarees...">
+</div>
+
+<main class="products" id="products"></main>
+
+<button class="cart-toggle">🛒 Cart <span id="cartCount">0</span></button>
+<button class="purchases-toggle">📦 My Purchases</button>
+
+<aside class="cart" id="cart">
+<h2>Your Cart</h2>
+<div id="cartItems"></div>
+<button onclick="checkout()">Checkout</button>
+</aside>
+
+<aside id="myPurchases">
+<h2>My Purchases</h2>
+<div id="purchasesList"></div>
+</aside>
+
+<div id="customerLoginModal">
+<div class="modal-content">
+<h2>Customer Login</h2>
+<input type="text" id="modalUsername" placeholder="Username">
+<input type="password" id="modalPassword" placeholder="Password">
+<div>
+<button id="modalLoginBtn">Login</button>
+<button id="modalCloseBtn">Cancel</button>
+</div>
+<p>Not registered? <a id="modalRegisterLink">Register here</a></p>
+</div>
+</div>
+
+<script>
+// --- DATA ---
+let productsData = JSON.parse(localStorage.getItem("products"))||[];
+let discount = JSON.parse(localStorage.getItem("discount"))||{percent:0,day:""};
+let customers = JSON.parse(localStorage.getItem("customers"))||[];
+let currentCustomer = JSON.parse(localStorage.getItem("currentCustomer"))||null;
+let isSeller = false;
+let cart = currentCustomer ? currentCustomer.cart || [] : [];
+
+// --- ELEMENTS ---
+const productsEl = document.getElementById("products");
+const cartEl = document.getElementById("cart");
+const cartItemsEl = document.getElementById("cartItems");
+const cartCountEl = document.getElementById("cartCount");
+const sellerPanel = document.getElementById("sellerPanel");
+const loginBtn = document.getElementById("loginBtn");
+const registerBtn = document.getElementById("customerRegisterBtn");
+const loginCustBtn = document.getElementById("customerLoginBtn");
+const cartToggle = document.querySelector(".cart-toggle");
+const purchasesEl = document.getElementById("myPurchases");
+const purchasesToggle = document.querySelector(".purchases-toggle");
+const discountBanner = document.getElementById("discountBanner");
+
+// Modal
+const modal = document.getElementById("customerLoginModal");
+const modalLoginBtn = document.getElementById("modalLoginBtn");
+const modalCloseBtn = document.getElementById("modalCloseBtn");
+const modalRegisterLink = document.getElementById("modalRegisterLink");
+
+// --- DISCOUNT BANNER ---
+function showDiscountBanner(){
+  const todayIndex = new Date().getDay();
+  const weekDays = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  const todayName = weekDays[todayIndex];
+  if(!discount.day || discount.percent<=0){ discountBanner.style.display="none"; return; }
+  const discountDayIndex = weekDays.indexOf(discount.day);
+  if(todayIndex===discountDayIndex) discountBanner.textContent=`🎉 ${discount.day} Special: ${discount.percent}% OFF on all sarees today!`;
+  else discountBanner.textContent=`🎉 Upcoming ${discount.day} Discount: ${discount.percent}% OFF!`;
+  discountBanner.style.display="block";
+}
+
+// --- RENDER PRODUCTS ---
+function renderProducts(list){
+  productsEl.innerHTML="";
+  const todayIndex = new Date().getDay();
+  const weekDays = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  const todayName = weekDays[todayIndex];
+  list.forEach(p=>{
+    let price = p.price;
+    let hasDiscount = todayName===discount.day && discount.percent>0;
+    let discountedPrice = hasDiscount ? Math.round(price*(1-discount.percent/100)) : price;
+    productsEl.innerHTML+=`
+    <div class="product">
+      <img src="${p.img}" alt="${p.name}">
+      <h3>${p.name}</h3>
+      ${hasDiscount ? `<p><del>₹${p.price}</del> ₹${discountedPrice}</p>` : `<p>₹${p.price}</p>`}
+      <button onclick="addToCart(${p.id})">Add to Cart</button>
+      <button onclick="buyNow(${p.id})">Buy Now</button>
+      ${isSeller?`<div class="seller-controls"><button onclick="editProduct(${p.id})">✏️ Edit</button><button onclick="deleteProduct(${p.id})">🗑️ Delete</button></div>`:""}
+    </div>`;
+  });
+}
+
+// --- CART & PURCHASES ---
+function saveCustomerData(){
+  if(currentCustomer){ currentCustomer.cart = cart; localStorage.setItem("currentCustomer", JSON.stringify(currentCustomer)); }
+  localStorage.setItem("customers", JSON.stringify(customers));
+  localStorage.setItem("products", JSON.stringify(productsData));
+}
+function renderCart(){
+  cartItemsEl.innerHTML="";
+  let total=0;
+  cart.forEach((item,index)=>{
+    total+=item.price*item.quantity;
+    cartItemsEl.innerHTML+=`<div class="cart-item"><span>${item.name} (x${item.quantity})</span><span>₹${item.price*item.quantity}</span><button onclick="removeFromCart(${index})">❌</button></div>`;
+  });
+  cartItemsEl.innerHTML+=`<hr><strong>Total: ₹${total}</strong>`;
+  cartCountEl.textContent=cart.reduce((a,c)=>a+c.quantity,0);
+}
+function addToCart(id){
+  if(!currentCustomer){ window.afterLoginAction=()=>addToCart(id); loginCustBtn.click(); return; }
+  const item = productsData.find(p=>p.id===id);
+  let price = item.price;
+  const todayIndex = new Date().getDay();
+  const weekDays = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  if(weekDays[todayIndex]===discount.day) price=Math.round(price*(1-discount.percent/100));
+  const existing = cart.find(c=>c.id===id);
+  if(existing) existing.quantity++; else cart.push({...item, price, quantity:1});
+  saveCustomerData();
+  renderCart();
+}
+function buyNow(id){
+  if(!currentCustomer){ window.afterLoginAction=()=>buyNow(id); loginCustBtn.click(); return; }
+  const item = productsData.find(p=>p.id===id);
+  let price = item.price;
+  const todayIndex = new Date().getDay();
+  const weekDays = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  if(weekDays[todayIndex]===discount.day) price=Math.round(price*(1-discount.percent/100));
+  currentCustomer.purchases = currentCustomer.purchases||[];
+  currentCustomer.purchases.push({...item, price, quantity:1});
+  localStorage.setItem("currentCustomer", JSON.stringify(currentCustomer));
+  saveCustomerData();
+  alert(`✅ You bought ${item.name} for ₹${price}`);
+  renderPurchases();
+}
+function renderPurchases(){
+  const purchasesListEl = document.getElementById("purchasesList");
+  const purchases = currentCustomer ? currentCustomer.purchases||[] : [];
+  purchasesListEl.innerHTML="";
+  if(purchases.length===0){ purchasesListEl.innerHTML="<p>No purchases yet.</p>"; return; }
+  purchases.forEach((item,index)=>{
+    purchasesListEl.innerHTML+=`
+    <div class="product">
+      <img src="${item.img}" alt="${item.name}">
+      <h3>${item.name}</h3>
+      <p>₹${item.price} x ${item.quantity}</p>
+      <button onclick="removePurchase(${index})">Remove</button>
+    </div>`;
+  });
+}
+function removePurchase(index){
+  if(!currentCustomer) return;
+  currentCustomer.purchases.splice(index,1);
+  localStorage.setItem("currentCustomer", JSON.stringify(currentCustomer));
+  saveCustomerData();
+  renderPurchases();
+}
+function removeFromCart(index){ cart.splice(index,1); saveCustomerData(); renderCart(); }
+function checkout(){
+  if(cart.length===0){ alert("Cart empty!"); return; }
+  if(!currentCustomer){ alert("Please login!"); return; }
+  currentCustomer.purchases = (currentCustomer.purchases||[]).concat(cart);
+  cart=[];
+  saveCustomerData();
+  renderCart();
+  renderPurchases();
+  alert("✅ Order placed!");
+}
+
+// --- SELLER ---
+const addProductForm = document.getElementById("addProductForm");
+addProductForm.addEventListener("submit",e=>{
+  e.preventDefault();
+  const name=document.getElementById("productName").value;
+  const price=parseInt(document.getElementById("productPrice").value);
+  const file=document.getElementById("productImage").files[0];
+  if(!file) return alert("Select image!");
+  const reader=new FileReader();
+  reader.onload=function(event){
+    const imgURL=event.target.result;
+    const newProduct={id:Date.now(), name, price, img:imgURL};
+    productsData.push(newProduct);
+    saveCustomerData();
+    renderProducts(productsData);
+    addProductForm.reset();
+  };
+  reader.readAsDataURL(file);
+});
+function deleteProduct(id){ productsData=productsData.filter(p=>p.id!==id); saveCustomerData(); renderProducts(productsData); }
+function editProduct(id){
+  const product=productsData.find(p=>p.id===id);
+  const newName=prompt("New name:", product.name);
+  const newPrice=prompt("New price:", product.price);
+  if(newName && newPrice){ product.name=newName; product.price=parseInt(newPrice); saveCustomerData(); renderProducts(productsData); }
+}
+
+// --- Discount ---
+const discountForm = document.getElementById("discountForm");
+discountForm.addEventListener("submit", e=>{
+  e.preventDefault();
+  let day=document.getElementById("discountDay").value.trim();
+  day = day.charAt(0).toUpperCase()+day.slice(1).toLowerCase();
+  discount={percent:parseInt(document.getElementById("discountPercent").value)||0, day};
+  localStorage.setItem("discount", JSON.stringify(discount));
+  alert(`Discount saved: ${discount.percent}% on ${discount.day}`);
+  renderProducts(productsData);
+  showDiscountBanner();
+});
+
+// --- SELLER LOGIN ---
+loginBtn.addEventListener("click",()=>{
+  if(!isSeller){
+    const pass = prompt("Seller password:");
+    if(pass==="admin123"){ isSeller=true; sellerPanel.style.display="block"; loginBtn.textContent="Logout Seller"; }
+    else{ alert("Wrong password!"); return; }
+  } else { isSeller=false; sellerPanel.style.display="none"; loginBtn.textContent="Login as Seller"; }
+  renderProducts(productsData);
+});
+
+// --- CUSTOMER REGISTRATION & LOGIN ---
+registerBtn.addEventListener("click",()=>{
+  const username=prompt("Choose username:");
+  const password=prompt("Choose password:");
+  if(!username||!password){ alert("Invalid!"); return; }
+  if(customers.find(c=>c.username===username)){ alert("Username exists!"); return; }
+  customers.push({username,password,cart:[],purchases:[]});
+  localStorage.setItem("customers",JSON.stringify(customers));
+  alert("Registered! You can login now.");
+});
+loginCustBtn.addEventListener("click",()=>{
+  if(currentCustomer){ currentCustomer=null; localStorage.removeItem("currentCustomer"); cart=[]; renderCart(); renderPurchases(); loginCustBtn.textContent="Login"; alert("Logged out!"); return; }
+  modal.style.display="flex";
+});
+modalLoginBtn.addEventListener("click", ()=>{
+  const username = document.getElementById("modalUsername").value;
+  const password = document.getElementById("modalPassword").value;
+  const user = customers.find(c=>c.username===username && c.password===password);
+  if(user){
+    currentCustomer=user;
+    localStorage.setItem("currentCustomer", JSON.stringify(currentCustomer));
+    modal.style.display="none";
+    cart=currentCustomer.cart||[];
+    renderCart();
+    renderPurchases();
+    loginCustBtn.textContent=`Logout (${username})`;
+    if(window.afterLoginAction){ window.afterLoginAction(); window.afterLoginAction=null; }
+  } else { alert("Invalid username or password!"); }
+});
+modalCloseBtn.addEventListener("click", ()=>{ modal.style.display="none"; window.afterLoginAction=null; });
+modalRegisterLink.addEventListener("click", ()=>{ modal.style.display="none"; window.afterLoginAction=null; registerBtn.click(); });
+
+// --- TOGGLE CART/PURCHASES ---
+cartToggle.addEventListener("click", ()=>{ cartEl.classList.toggle("open"); });
+purchasesToggle.addEventListener("click", ()=>{ purchasesEl.classList.toggle("open"); });
+document.addEventListener("click", e=>{
+  if(!cartEl.contains(e.target) && !cartToggle.contains(e.target)) cartEl.classList.remove("open");
+  if(!purchasesEl.contains(e.target) && !purchasesToggle.contains(e.target)) purchasesEl.classList.remove("open");
+});
+document.addEventListener("keydown", e=>{ if(e.key==="Escape"){ cartEl.classList.remove("open"); purchasesEl.classList.remove("open"); } });
+
+// --- SEARCH ---
+document.getElementById("searchInput").addEventListener("input", e=>{
+  const keyword=e.target.value.toLowerCase();
+  const filtered=productsData.filter(p=>p.name.toLowerCase().includes(keyword));
+  renderProducts(filtered);
+});
+
+// --- INIT ---
+renderProducts(productsData);
+renderCart();
+renderPurchases();
+showDiscountBanner();
+</script>
+</body>
+</html>

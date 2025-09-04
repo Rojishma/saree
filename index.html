@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Saree Store</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <h1>🌸 Saree Store</h1>
+  <button id="loginBtn">Login as Seller</button>
+  <button id="customerRegisterBtn">Register</button>
+  <button id="customerLoginBtn">Login</button>
+</header>
+
+<div id="discountBanner"></div>
+
+<section class="add-form" id="sellerPanel">
+  <h2>Seller: Add New Saree</h2>
+  <form id="addProductForm">
+    <input type="text" id="productName" placeholder="Saree name" required>
+    <input type="number" id="productPrice" placeholder="Price (₹)" required>
+    <input type="text" id="productImageURL" placeholder="Image URL" required>
+    <button type="submit">Add Saree</button>
+  </form>
+
+  <h2>Set Daily Discount</h2>
+  <form id="discountForm">
+    <input type="number" id="discountPercent" placeholder="Discount % (e.g., 25)" min="0" max="100" required>
+    <input type="text" id="discountDay" placeholder="Day (e.g., Friday)" required>
+    <button type="submit">Save Discount</button>
+  </form>
+</section>
+
+<div class="search-bar">
+  <input type="text" id="searchInput" placeholder="Search sarees...">
+</div>
+
+<main class="products" id="products"></main>
+
+<button class="cart-toggle">🛒 Cart <span id="cartCount">0</span></button>
+<button class="purchases-toggle">📦 My Purchases</button>
+
+<aside class="cart" id="cart">
+  <h2>Your Cart</h2>
+  <div id="cartItems"></div>
+  <button onclick="checkout()">Checkout</button>
+</aside>
+
+<aside id="myPurchases">
+  <h2>My Purchases</h2>
+  <div id="purchasesList"></div>
+</aside>
+
+<div id="customerLoginModal">
+  <div class="modal-content">
+    <h2>Customer Login</h2>
+    <input type="text" id="modalUsername" placeholder="Username">
+    <input type="password" id="modalPassword" placeholder="Password">
+    <div>
+      <button id="modalLoginBtn">Login</button>
+      <button id="modalCloseBtn">Cancel</button>
+    </div>
+    <p>Not registered? <a id="modalRegisterLink">Register here</a></p>
+  </div>
+</div>
+
+<script>
+let productsData = [];
+let discount = {percent:0, day:''};
+let currentCustomer = null;
+let isSeller = false;
+let cart = [];
+
+const productsEl = document.getElementById("products");
+const cartEl = document.getElementById("cart");
+const cartItemsEl = document.getElementById("cartItems");
+const cartCountEl = document.getElementById("cartCount");
+const sellerPanel = document.getElementById("sellerPanel");
+const loginBtn = document.getElementById("loginBtn");
+const registerBtn = document.getElementById("customerRegisterBtn");
+const loginCustBtn = document.getElementById("customerLoginBtn");
+const cartToggle = document.querySelector(".cart-toggle");
+const purchasesEl = document.getElementById("myPurchases");
+const purchasesToggle = document.querySelector(".purchases-toggle");
+const discountBanner = document.getElementById("discountBanner");
+
+const modal = document.getElementById("customerLoginModal");
+const modalLoginBtn = document.getElementById("modalLoginBtn");
+const modalCloseBtn = document.getElementById("modalCloseBtn");
+const modalRegisterLink = document.getElementById("modalRegisterLink");
+
+// --- API URL ---
+const API_URL = "http://localhost:5000";
+
+async function loadProducts(){
+  const res = await fetch(`${API_URL}/products`);
+  productsData = await res.json();
+  renderProducts(productsData);
+}
+
+async function loadDiscount(){
+  const res = await fetch(`${API_URL}/discount`);
+  discount = await res.json() || {percent:0, day:''};
+  showDiscountBanner();
+}
+
+function showDiscountBanner(){
+  const todayIndex = new Date().getDay();
+  const weekDays = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  const todayName = weekDays[todayIndex];
+  if(!discount.day || discount.percent<=0){ discountBanner.style.display="none"; return; }
+  const discountDayIndex = weekDays.indexOf(discount.day);
+  if(todayIndex===discountDayIndex) discountBanner.textContent=`🎉 ${discount.day} Special: ${discount.percent}% OFF on all sarees today!`;
+  else discountBanner.textContent=`🎉 Upcoming ${discount.day} Discount: ${discount.percent}% OFF!`;
+  discountBanner.style.display="block";
+}
+
+function renderProducts(list){
+  productsEl.innerHTML="";
+  const todayIndex = new Date().getDay();
+  const weekDays = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  const todayName = weekDays[todayIndex];
+  list.forEach(p=>{
+    let price = p.price;
+    let hasDiscount = todayName===discount.day && discount.percent>0;
+    let discountedPrice = hasDiscount ? Math.round(price*(1-discount.percent/100)) : price;
+    productsEl.innerHTML+=`
+    <div class="product">
+      <img src="${p.img}" alt="${p.name}">
+      <h3>${p.name}</h3>
+      ${hasDiscount ? `<p><del>₹${p.price}</del> ₹${discountedPrice}</p>` : `<p>₹${p.price}</p>`}
+      <button onclick="addToCart('${p._id}')">Add to Cart</button>
+      <button onclick="buyNow('${p._id}')">Buy Now</button>
+      ${isSeller?`<div class="seller-controls"><button onclick="editProduct('${p._id}')">✏️ Edit</button><button onclick="deleteProduct('${p._id}')">🗑️ Delete</button></div>`:""}
+    </div>`;
+  });
+}
+
+// --- LOAD INITIAL DATA ---
+loadProducts();
+loadDiscount();
+</script>
+</body>
+</html>
